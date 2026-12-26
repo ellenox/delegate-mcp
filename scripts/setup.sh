@@ -12,10 +12,12 @@ SKILLS_HOME="${DELEGATE_SKILLS_HOME:-$HOME/.local/share/delegate-mcp/skills}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 MANUAL_ONLY=0
+AUTO_YES=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --manual) MANUAL_ONLY=1; shift ;;
+    -y|--yes) AUTO_YES=1; shift ;;
     --repo) REPO_SLUG="$2"; shift 2 ;;
     --version) VERSION="$2"; shift 2 ;;
     --bin-dir) BIN_DIR="$2"; shift 2 ;;
@@ -23,6 +25,7 @@ while [[ $# -gt 0 ]]; do
       cat <<'EOF'
 Usage: scripts/setup.sh [options]
   --manual           Print manual config snippets without modifying any agent configs
+  -y, --yes          Skip the initial confirmation prompt
   --repo OWNER/REPO  GitHub repo for prebuilt release downloads
   --version TAG      Release tag to download (default: latest)
   --bin-dir DIR      Where to install delegate-mcp and config.json (default: ~/.local/bin)
@@ -193,6 +196,38 @@ EOF
 }
 
 echo "=== Delegate MCP Setup ==="
+echo ""
+echo "This script will:"
+if [[ -x "$REPO_ROOT/delegate-mcp" ]]; then
+  echo "  1. Copy local binary ($REPO_ROOT/delegate-mcp) -> $BIN_DIR/delegate-mcp"
+else
+  echo "  1. Download prebuilt binary ($REPO_SLUG @ $VERSION) -> $BIN_DIR/delegate-mcp"
+fi
+if [[ -d "$REPO_ROOT/skills" ]]; then
+  echo "  2. Copy delegate-* skills ($REPO_ROOT/skills) -> $SKILLS_HOME"
+else
+  echo "  2. Download delegate-* skills bundle -> $SKILLS_HOME"
+fi
+echo "  3. Prompt for your local model endpoint/ID and write $BIN_DIR/config.json (chmod 600)"
+if [[ "$MANUAL_ONLY" -eq 1 ]]; then
+  echo "  4. Print manual agent config snippets without editing any agent files (--manual)"
+else
+  echo "  4. Ask which coding agents (Claude Code, Antigravity, Codex, OpenCode) to configure"
+fi
+echo ""
+
+if [[ "$AUTO_YES" -ne 1 ]]; then
+  read -r -p "Proceed? [y/N]: " CONFIRM
+  case "$CONFIRM" in
+    y|Y|yes|YES) ;;
+    *)
+      echo "Setup cancelled. No files were modified."
+      exit 0
+      ;;
+  esac
+  echo ""
+fi
+
 BIN_PATH="$(install_binary)"
 echo "Installed binary: $BIN_PATH"
 install_canonical_skills
