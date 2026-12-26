@@ -1,0 +1,12 @@
+{
+  "endpoint": "http://127.0.0.1:8080/v1/chat/completions",
+  "model": "local-helper",
+  "timeout_seconds": 300,
+  "max_concurrency": 3,
+  "cooldown_seconds": 60,
+  "allowed_roots": [],
+  "dashboard": {
+    "host": "127.0.0.1",
+    "port": 8787
+  }
+}

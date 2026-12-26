@@ -1,0 +1,16 @@
+# Compiled binaries
+delegate-mcp
+delegate-mcp.exe
+dist/
+
+# Local runtime state & logs
+config.json
+delegate_log.db
+delegate_log.db-wal
+delegate_log.db-shm
+metrics.json
+metrics.json.lock
+
+# Local benchmarks & legacy artifacts
+bench/results/
+legacy/

@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Delegate MCP Monitor</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c222b;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --green: #3fb950;
+    --red: #f85149;
+    --amber: #d29922;
+    --blue: #58a6ff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  header h1 { margin: 0; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); display: inline-block; }
+  .dot.paused { background: var(--amber); }
+  .dot.err { background: var(--red); }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .db-path { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  button, select {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  button:hover, select:hover { border-color: var(--blue); }
+  button.active { background: #1f3552; border-color: var(--blue); color: #fff; }
+  main { max-width: 1280px; margin: 0 auto; padding: 18px 20px 40px; display: grid; gap: 18px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .kpi-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-val { font-size: 24px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi-sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .section-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: var(--mono);
+    text-transform: uppercase;
+  }
+  .badge.ok { background: rgba(63, 185, 80, 0.16); color: var(--green); }
+  .badge.running { background: rgba(88, 166, 255, 0.18); color: var(--blue); }
+  .badge.error, .badge.timeout, .badge.io_error, .badge.abandoned, .badge.failed {
+    background: rgba(248, 81, 73, 0.16);
+    color: var(--red);
+  }
+  .active-list { display: grid; gap: 10px; }
+  .active-item {
+    background: var(--panel-2);
+    border: 1px solid rgba(88, 166, 255, 0.45);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .active-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .pill {
+    display: inline-block;
+    background: #21262d;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text);
+  }
+  .empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+  pre {
+    margin: 6px 0 0;
+    padding: 10px 12px;
+    background: #0b0f14;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 280px;
+    overflow: auto;
+  }
+  pre.err-box { border-color: rgba(248, 81, 73, 0.5); color: #ffb4ae; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover { background: var(--panel-2); }
+  tr.selected { background: #192638; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 12px; }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .muted { color: var(--muted); }
+  .truncate { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .inspector-grid { display: grid; gap: 10px; }
+  .inspector-label { font-size: 11px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; margin-bottom: 4px; }
+  .table-wrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span id="live-dot" class="dot"></span> Delegate MCP Monitor</h1>
+  <div class="controls">
+    <span id="db-path" class="db-path"></span>
+    <button id="toggle-live" type="button">Pause</button>
+    <button id="refresh-now" type="button">Refresh</button>
+  </div>
+</header>
+
+<main>
+  <section class="kpis" id="kpis"></section>
+
+  <section class="card">
+    <div class="section-head">
+      <h2>Active Message Viewer</h2>
+      <span id="active-count" class="muted mono"></span>
+    </div>
+    <div id="active-container" class="active-list"></div>
+  </section>
+
+  <section class="card">
+    <div class="section-head">
+      <h2>Success &amp; Failure Log</h2>
+      <div class="controls">
+        <button class="filter-btn active" data-status="">All</button>
+        <button class="filter-btn" data-status="running">Running</button>
+        <button class="filter-btn" data-status="ok">OK</button>
+        <button class="filter-btn" data-status="failed">Failed</button>
+        <select id="task-filter"><option value="">All tasks</option></select>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Time</th>
+            <th>Task</th>
+            <th>Workspace / Sources</th>
+            <th class="num">Tokens (in/out)</th>
+            <th class="num">Duration</th>
+            <th>Summary / Error</th>
+          </tr>
+        </thead>
+        <tbody id="calls-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="inspector-card" style="display:none;">
+    <div class="section-head">
+      <h2 id="inspector-title">Call Details</h2>
+      <button id="close-inspector" type="button">Close</button>
+    </div>
+    <div id="inspector-body" class="inspector-grid"></div>
+  </section>
+
+  <section class="card">
+    <div class="section-head">
+      <h2>Stats by Task</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Task</th>
+            <th class="num">Calls</th>
+            <th class="num">OK</th>
+            <th class="num">Failed</th>
+            <th class="num">Prompt Toks</th>
+            <th class="num">Comp Toks</th>
+            <th class="num">Compression</th>
+            <th class="num">Avg Latency</th>
+          </tr>
+        </thead>
+        <tbody id="tasks-body"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+const state = { live: true, status: "", task: "", selectedId: null };
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+function fmtNum(n) { return n == null ? "—" : Number(n).toLocaleString(); }
+function fmtMs(ms) {
+  if (ms == null) return "—";
+  if (ms < 1000) return `${ms}ms`;
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+function fmtTime(ts) {
+  if (!ts) return "—";
+  return new Date(ts * 1000).toLocaleTimeString([], { hour12: false });
+}
+function baseName(p) {
+  if (!p) return "";
+  const parts = String(p).replace(/\/+$/, "").split("/");
+  return parts[parts.length - 1] || p;
+}
+
+function renderStats(s) {
+  document.getElementById("db-path").textContent = s.db_path || "";
+  const rate = s.success_rate == null ? "—" : `${(s.success_rate * 100).toFixed(1)}%`;
+  const comp = s.compression_ratio == null ? "—" : `${s.compression_ratio}x`;
+  document.getElementById("kpis").innerHTML = `
+    <div class="card">
+      <div class="kpi-label">Active Calls</div>
+      <div class="kpi-val" style="color:${s.active_calls ? "var(--blue)" : "var(--text)"}">${fmtNum(s.active_calls)}</div>
+      <div class="kpi-sub">In-flight right now</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Total Calls</div>
+      <div class="kpi-val">${fmtNum(s.total_calls)}</div>
+      <div class="kpi-sub"><span style="color:var(--green)">${fmtNum(s.ok_calls)} ok</span> · <span style="color:var(--red)">${fmtNum(s.failed_calls)} failed</span> (${rate})</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Est. Tokens Saved</div>
+      <div class="kpi-val" style="color:var(--green)">${fmtNum(s.est_saved_tokens)}</div>
+      <div class="kpi-sub">${fmtNum(s.prompt_tokens)} local prompt · ${comp} compression</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Avg OK Latency</div>
+      <div class="kpi-val">${fmtMs(s.avg_ok_ms)}</div>
+      <div class="kpi-sub">${fmtNum(s.completion_tokens)} local completion toks · ${fmtNum(s.retries)} retries</div>
+    </div>
+  `;
+
+  const sel = document.getElementById("task-filter");
+  const cur = state.task;
+  const tasks = s.by_task || [];
+  sel.innerHTML = '<option value="">All tasks</option>' +
+    tasks.map(t => `<option value="${esc(t.task)}"${t.task === cur ? " selected" : ""}>${esc(t.task)} (${t.calls})</option>`).join("");
+
+  document.getElementById("tasks-body").innerHTML = tasks.length
+    ? tasks.map(t => {
+        const tc = t.result_chars ? `${(t.source_chars / t.result_chars).toFixed(1)}x` : "—";
+        return `<tr class="clickable" data-filter-task="${esc(t.task)}">
+          <td class="mono">${esc(t.task)}</td>
+          <td class="num">${fmtNum(t.calls)}</td>
+          <td class="num" style="color:var(--green)">${fmtNum(t.ok)}</td>
+          <td class="num" style="color:${t.failed ? "var(--red)" : "var(--muted)"}">${fmtNum(t.failed)}</td>
+          <td class="num">${fmtNum(t.prompt_tokens)}</td>
+          <td class="num">${fmtNum(t.completion_tokens)}</td>
+          <td class="num">${tc}</td>
+          <td class="num">${fmtMs(t.avg_ms)}</td>
+        </tr>`;
+      }).join("")
+    : '<tr><td colspan="8" class="empty">No calls logged yet.</td></tr>';
+}
+
+function renderActive(active) {
+  document.getElementById("active-count").textContent = active.length ? `${active.length} running` : "idle";
+  const box = document.getElementById("active-container");
+  if (!active.length) {
+    box.innerHTML = '<div class="empty">No active calls right now. In-flight helper messages appear here live.</div>';
+    return;
+  }
+  const now = Date.now() / 1000;
+  box.innerHTML = active.map(c => {
+    const elapsed = Math.max(0, Math.round((now - c.started_at) * 1000));
+    const srcs = (c.sources || []).map(p => `<span class="pill">${esc(p)}</span>`).join(" ");
+    const liveText = c.response_text ? esc(c.response_text) : "Waiting for first token from helper...";
+    return `<div class="active-item">
+      <div class="active-meta">
+        <span class="badge running">running</span>
+        <span class="mono">${esc(c.task)}</span>
+        <span class="mono">${esc(c.call_id)}</span>
+        ${c.workspace ? `<span class="pill">${esc(baseName(c.workspace))}</span>` : ""}
+        <span class="mono">${fmtMs(elapsed)}</span>
+        ${c.source_chars ? `<span class="mono">${fmtNum(c.source_chars)} src chars</span>` : ""}
+      </div>
+      ${srcs ? `<div style="margin-bottom:6px">${srcs}</div>` : ""}
+      <div class="inspector-label">Instructions</div>
+      <pre>${esc(c.instructions || "")}</pre>
+      <div class="inspector-label" style="margin-top:8px">Live Output</div>
+      <pre>${liveText}</pre>
+    </div>`;
+  }).join("");
+}
+
+function renderCalls(calls) {
+  const tbody = document.getElementById("calls-body");
+  if (!calls.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="empty">No calls match the current filter.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = calls.map(c => {
+    const ws = baseName(c.workspace);
+    const srcCount = (c.sources || []).length;
+    const where = [ws, srcCount ? `${srcCount} file${srcCount === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "inline";
+    const toks = (c.prompt_tokens != null || c.completion_tokens != null)
+      ? `${fmtNum(c.prompt_tokens)} / ${fmtNum(c.completion_tokens)}`
+      : "—";
+    const summary = c.error_message
+      ? `<span style="color:var(--red)">${esc(c.error_message)}</span>`
+      : esc((c.response_preview || c.instructions || "").replace(/\s+/g, " "));
+    const cls = c.call_id === state.selectedId ? "clickable selected" : "clickable";
+    return `<tr class="${cls}" data-call-id="${esc(c.call_id)}">
+      <td><span class="badge ${esc(c.status)}">${esc(c.status)}</span></td>
+      <td class="mono muted">${fmtTime(c.started_at)}</td>
+      <td class="mono">${esc(c.task)}${c.retry_of ? ' <span class="muted">(retry)</span>' : ""}</td>
+      <td class="mono muted">${esc(where)}</td>
+      <td class="num">${toks}</td>
+      <td class="num">${fmtMs(c.elapsed_ms)}</td>
+      <td class="truncate">${summary}</td>
+    </tr>`;
+  }).join("");
+}
+
+async function openCall(callId) {
+  state.selectedId = callId;
+  const res = await fetch(`/api/calls/${encodeURIComponent(callId)}`);
+  if (!res.ok) return;
+  const c = await res.json();
+  document.getElementById("inspector-card").style.display = "block";
+  document.getElementById("inspector-title").innerHTML =
+    `Call <span class="mono">${esc(c.call_id)}</span> · <span class="badge ${esc(c.status)}">${esc(c.status)}</span> · <span class="mono">${esc(c.task)}</span>`;
+  const srcs = (c.sources || []).map(p => `<span class="pill">${esc(p)}</span>`).join(" ") || '<span class="muted">none (inline context)</span>';
+  document.getElementById("inspector-body").innerHTML = `
+    <div class="active-meta" style="margin:0">
+      <span>Started: <strong class="mono">${fmtTime(c.started_at)}</strong></span>
+      <span>Elapsed: <strong class="mono">${fmtMs(c.elapsed_ms)}</strong></span>
+      <span>Tokens: <strong class="mono">${fmtNum(c.prompt_tokens)} in / ${fmtNum(c.completion_tokens)} out</strong></span>
+      <span>Chars: <strong class="mono">${fmtNum(c.source_chars)} src → ${fmtNum(c.result_chars)} out</strong></span>
+      ${c.workspace ? `<span>Workspace: <strong class="mono">${esc(c.workspace)}</strong></span>` : ""}
+      ${c.decision ? `<span>Decision: <strong class="mono">${esc(c.decision)}</strong></span>` : ""}
+    </div>
+    <div><div class="inspector-label">Sources</div>${srcs}</div>
+    ${c.error_message ? `<div><div class="inspector-label">Error</div><pre class="err-box">${esc(c.error_message)}</pre></div>` : ""}
+    <div><div class="inspector-label">Instructions</div><pre>${esc(c.instructions || "")}</pre></div>
+    <div><div class="inspector-label">Response</div><pre>${esc(c.response_text || "(empty)")}</pre></div>
+  `;
+}
+
+async function refresh() {
+  const dot = document.getElementById("live-dot");
+  try {
+    const qs = new URLSearchParams({ limit: "60" });
+    if (state.status) qs.set("status", state.status);
+    if (state.task) qs.set("task", state.task);
+    const [statsRes, callsRes] = await Promise.all([
+      fetch("/api/stats"),
+      fetch(`/api/calls?${qs.toString()}`),
+    ]);
+    if (!statsRes.ok || !callsRes.ok) throw new Error("API error");
+    const [stats, callsData] = await Promise.all([statsRes.json(), callsRes.json()]);
+    renderStats(stats);
+    renderActive(callsData.active || []);
+    renderCalls(callsData.calls || []);
+    dot.className = state.live ? "dot" : "dot paused";
+    if (state.selectedId && (callsData.active || []).some(c => c.call_id === state.selectedId)) {
+      openCall(state.selectedId);
+    }
+  } catch {
+    dot.className = "dot err";
+  }
+}
+
+document.querySelectorAll(".filter-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.status = btn.dataset.status;
+    refresh();
+  });
+});
+document.getElementById("task-filter").addEventListener("change", e => {
+  state.task = e.target.value;
+  refresh();
+});
+document.getElementById("calls-body").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-call-id]");
+  if (tr) openCall(tr.dataset.callId);
+});
+document.getElementById("tasks-body").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-filter-task]");
+  if (tr) {
+    state.task = state.task === tr.dataset.filterTask ? "" : tr.dataset.filterTask;
+    refresh();
+  }
+});
+document.getElementById("close-inspector").addEventListener("click", () => {
+  state.selectedId = null;
+  document.getElementById("inspector-card").style.display = "none";
+});
+document.getElementById("toggle-live").addEventListener("click", e => {
+  state.live = !state.live;
+  e.target.textContent = state.live ? "Pause" : "Resume";
+  document.getElementById("live-dot").className = state.live ? "dot" : "dot paused";
+});
+document.getElementById("refresh-now").addEventListener("click", refresh);
+
+refresh();
+setInterval(() => { if (state.live) refresh(); }, 1500);
+</script>
+</body>
+</html>
