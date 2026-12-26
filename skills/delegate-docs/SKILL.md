@@ -1,6 +1,6 @@
 ---
 name: delegate-docs
-description: Use whenever asked to write or update READMEs, API/CLI/config reference tables, docstrings or JSDoc/TSDoc comments, changelogs, PR/release notes, or upgrade/migration guides from source files or git diffs. Offloads bulk prose drafting to delegate_task to save main context.
+description: "ALWAYS use before writing or updating substantial documentation—READMEs, API/CLI/config reference tables, batch docstrings or JSDoc/TSDoc comments, changelogs, PR/release notes, or upgrade/migration guides—grounded in source files or git diffs. Pass the relevant files or diff via sources to delegate_task instead of drafting bulk prose yourself, then spot-check symbol names, flags, and defaults."
 compatibility: Requires the delegate-helper MCP server (delegate_task).
 ---
 

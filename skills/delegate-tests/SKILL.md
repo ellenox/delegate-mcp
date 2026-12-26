@@ -1,6 +1,6 @@
 ---
 name: delegate-tests
-description: Use whenever asked to write unit tests, add edge-case coverage, generate mocks/fixtures/factories/seed data, build a test-case matrix, or migrate tests between frameworks. Offloads repetitive test boilerplate to delegate_task so the main agent stays focused on integration and verification.
+description: "ALWAYS use before writing substantial unit tests (3+ test cases or ~40+ lines, including tests added as part of a feature or bugfix), edge-case coverage, mocks/fixtures/factories/seed data, test-case matrices, or framework migrations. Pass the target implementation and a sibling test file via sources to delegate_task (test/fixtures) instead of writing repetitive test boilerplate yourself, then review and run the test suite."
 compatibility: Requires the delegate-helper MCP server (delegate_task) plus the repository's test toolchain for verification.
 ---
 

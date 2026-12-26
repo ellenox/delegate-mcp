@@ -87,6 +87,29 @@ func TestWorkspaceSecurityAndGather(t *testing.T) {
 	if err != nil || !strings.Contains(out, "ERR: failed") {
 		t.Fatalf("expected scratch temp log read, got %q err=%v", out, err)
 	}
+	// Oversized gather must report per-file char and line counts sorted largest first
+	bigLine := strings.Repeat("x", 100) + "\n"
+	if err := os.WriteFile(filepath.Join(srcDir, "huge.ts"), []byte(strings.Repeat(bigLine, 2500)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(srcDir, "small.ts"), []byte("a\nb\nc\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Gather(root, []Source{{Path: "src/small.ts"}, {Path: "src/huge.ts"}}, nil, false)
+	if err == nil {
+		t.Fatalf("expected overflow error for oversized sources")
+	}
+	errMsg := err.Error()
+	if !strings.Contains(errMsg, "262144-character limit") ||
+		!strings.Contains(errMsg, "src/huge.ts") ||
+		!strings.Contains(errMsg, "2500 lines") ||
+		!strings.Contains(errMsg, "src/small.ts") ||
+		!strings.Contains(errMsg, "3 lines") {
+		t.Fatalf("expected per-file size/line breakdown, got: %s", errMsg)
+	}
+	if strings.Index(errMsg, "src/huge.ts") > strings.Index(errMsg, "src/small.ts") {
+		t.Fatalf("expected largest file listed first, got: %s", errMsg)
+	}
 }
 
 func TestEngineStreamingSQLiteDashboardAndConcurrency(t *testing.T) {

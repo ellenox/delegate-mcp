@@ -1,6 +1,6 @@
 ---
 name: delegate-repo-review
-description: "Use whenever asked to explore an unfamiliar codebase, map entry points or exports, trace request/data flow across multiple files, audit security or invariants, or pre-review a git diff. Offloads multi-file reads to delegate_task to keep the main context clean and return exact path:line anchors."
+description: "ALWAYS use before reading multiple unfamiliar files to explore a codebase, map entry points or exports, trace request/data flow across files, audit security or invariants, or pre-review a git diff. Find candidate files with search/glob first, then offload multi-file reads to delegate_task instead of reading them in full yourself, and verify key citations with small targeted reads."
 compatibility: Requires the delegate-helper MCP server (delegate_task).
 ---
 
@@ -8,9 +8,11 @@ compatibility: Requires the delegate-helper MCP server (delegate_task).
 
 Offload read-only exploration across unfamiliar files and pre-flight diff
 reviews so you only load the exact line ranges that matter into the primary
-conversation. Do not use for quick single-file reads, command/test logs or grep
-dumps (`delegate-search-logs`), architectural decisions, or generating tests,
-docs, schemas, or code edits.
+conversation. Locate candidate files with search or glob first, then pass them
+via `sources` to `delegate_task` instead of reading them in full yourself, and
+check key citations with small targeted reads. Do not use for quick single-file
+reads, command/test logs or grep dumps (`delegate-search-logs`), architectural
+decisions, or generating tests, docs, schemas, or code edits.
 
 ## Send only the necessary context
 
@@ -39,8 +41,14 @@ replies.
 
 ## Verify before acting
 
-Verify every cited `path:line` claim against the actual file before acting on a
-finding or reporting a bug—especially when a file excerpt was truncated.
+Keep verification targeted so it stays fast:
+- For `repo_scout` and `trace_flow`, spot-check only the key entry points and
+  critical hops with small line-range reads.
+- For `invariant_audit` and `diff_review`, always verify high-severity claims,
+  reported bugs, or "missing check" findings against the exact lines before
+  reporting or acting on them—especially when a file was sliced or truncated—and
+  do a brief cross-file synthesis across batches for interactions no single batch
+  saw.
 
 ## Fallback & feedback
 

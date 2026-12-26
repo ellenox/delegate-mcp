@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -248,9 +249,47 @@ func Gather(rootDir string, sources []Source, search *string, scratch bool) (str
 	return GatherWithRoots(rootDir, sources, search, scratch, nil)
 }
 
+type sourceSizeStat struct {
+	path       string
+	chars      int
+	lines      int
+	totalLines int
+	start      int
+	end        int
+}
+
+func formatOverflowError(totalChars int, stats []sourceSizeStat, hasSearch bool) error {
+	sort.Slice(stats, func(i, j int) bool {
+		if stats[i].chars != stats[j].chars {
+			return stats[i].chars > stats[j].chars
+		}
+		return stats[i].path < stats[j].path
+	})
+	var b strings.Builder
+	fmt.Fprintf(&b, "Sources exceed the %d-character limit (%d chars total):\n", MaxContextChars, totalChars)
+	for _, st := range stats {
+		label := st.path
+		if st.start > 1 || st.end < st.totalLines {
+			label = fmt.Sprintf("%s:%d-%d", st.path, st.start, st.end)
+		}
+		if hasSearch {
+			fmt.Fprintf(&b, "  - %s (%d chars, %d matched lines of %d)\n", label, st.chars, st.lines, st.totalLines)
+		} else if st.start > 1 || st.end < st.totalLines {
+			fmt.Fprintf(&b, "  - %s (%d chars, %d lines of %d)\n", label, st.chars, st.lines, st.totalLines)
+		} else {
+			fmt.Fprintf(&b, "  - %s (%d chars, %d lines)\n", label, st.chars, st.totalLines)
+		}
+	}
+	b.WriteString("Split into smaller calls, narrow search, or pass start/end line ranges.")
+	return toolErr("%s", b.String())
+}
+
 func GatherWithRoots(rootDir string, sources []Source, search *string, scratch bool, allowedRoots []string) (string, error) {
 	var chunks []string
+	var stats []sourceSizeStat
 	size := 0
+	overflowed := false
+
 	for _, src := range sources {
 		if len(src.Path) == 0 || len(src.Path) > 300 {
 			return "", toolErr("Source path must be 1-300 characters.")
@@ -281,17 +320,37 @@ func GatherWithRoots(rootDir string, sources []Source, search *string, scratch b
 		if start > end {
 			return "", toolErr("Selected line range is empty.")
 		}
+		srcChars := 0
+		srcLines := 0
 		for i := start - 1; i < end; i++ {
 			if search != nil && !strings.Contains(lines[i], *search) {
 				continue
 			}
 			row := fmt.Sprintf("%s:%d:%s", src.Path, i+1, lines[i])
-			size += len(row) + 1
+			rowLen := len(row) + 1
+			srcChars += rowLen
+			srcLines++
+			size += rowLen
 			if size > MaxContextChars {
-				return "", toolErr("Narrow the search or line ranges to %d characters.", MaxContextChars)
+				if !overflowed {
+					overflowed = true
+					chunks = nil
+				}
+				continue
 			}
 			chunks = append(chunks, row)
 		}
+		stats = append(stats, sourceSizeStat{
+			path:       src.Path,
+			chars:      srcChars,
+			lines:      srcLines,
+			totalLines: len(lines),
+			start:      start,
+			end:        end,
+		})
+	}
+	if overflowed {
+		return "", formatOverflowError(size, stats, search != nil)
 	}
 	return strings.Join(chunks, "\n"), nil
 }

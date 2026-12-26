@@ -1,2 +1,1 @@
 Trace how a sync request travels from the UI to the hub to SQLite. List each step with file:line. Do not edit any files.
-If a delegate_task tool is available, find the relevant files with search, then use delegate_task (trace_flow) to read and trace them instead of reading them in full yourself. Check its key citations with small targeted reads. If the tool is not available, do the work yourself.
