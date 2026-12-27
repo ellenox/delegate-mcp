@@ -38,7 +38,7 @@ bash scripts/setup.sh --manual
 
 ### Option B: Build from Source
 
-Requires Go 1.24+ at build time only:
+Requires Go 1.26+ at build time only:
 
 ```sh
 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o delegate-mcp .

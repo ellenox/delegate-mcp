@@ -5,7 +5,7 @@
 # with zero env vars or model names exposed in agent configs.
 set -euo pipefail
 
-REPO_SLUG="${DELEGATE_GITHUB_REPO:-OWNER/delegate-mcp}"
+REPO_SLUG="${DELEGATE_GITHUB_REPO:-ellenox/delegate-mcp}"
 VERSION="${DELEGATE_VERSION:-latest}"
 BIN_DIR="${DELEGATE_BIN_DIR:-$HOME/.local/bin}"
 SKILLS_HOME="${DELEGATE_SKILLS_HOME:-$HOME/.local/share/delegate-mcp/skills}"

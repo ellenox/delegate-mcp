@@ -1,1 +1,0 @@
-Trace how a sync request travels from the UI to the hub to SQLite. List each step with file:line. Do not edit any files.
