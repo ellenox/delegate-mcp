@@ -9,6 +9,18 @@ A single-binary, zero-dependency Go MCP server (`delegate-helper`) that lets cod
 
 ---
 
+## Why?
+
+Usage limits on $20-tier coding plans (Claude Code, Codex, etc.) are easy to hit once an agent starts reading whole directories, combing through verbose test/build logs, or drafting repetitive boilerplate. At the same time, local models have gotten capable enough to handle a lot of that grunt work.
+
+`delegate-mcp` offloads high-context, lower-reasoning tasks (repo scouting, log summaries, diffs, unit test/doc drafts) to a local model so only compact, distilled results enter the frontier model's context window.
+
+- **What it saves:** In early daily use, bulky read/summary calls see up to ~20× fewer tokens returned to the primary agent, adding up to roughly **5–10% overall token savings** (and millions of read tokens kept out of active context). Even with prompt caching, keeping raw logs and multi-file reads out of the main context delays compaction and stretches rate limits—and provides a buffer if caching economics change.
+- **The trade-off:** Delegated calls typically add ~20–30 seconds of latency compared to letting the frontier model do everything directly, in exchange for putting idle local hardware to work.
+- **Where it's going:** This is a v1 starting point toward more hybrid and open-weights setups—e.g., pairing a strong hosted open model in a harness like Pi with local models handling the bulk context work.
+
+---
+
 ## Quick Start
 
 ### Option A: Prebuilt Binary + Interactive Setup (Recommended)
